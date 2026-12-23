@@ -1,7 +1,6 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db.models import Avg
 from drf_spectacular.utils import extend_schema
 
 from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
@@ -18,7 +17,7 @@ from .serializers import (
     ReportCardSerializer
 )
 from authentication.permissions import ReadOnlyOrStaff, IsEnseignantOrStaff, IsAdminOrGestionnaire
-
+from .services import moyenne_generale
 
 @extend_schema(tags=['Pédagogie - Classes'])
 class ClassroomViewSet(viewsets.ModelViewSet):
@@ -153,18 +152,10 @@ class ReportCardViewSet(viewsets.ModelViewSet):
 
         rankings = []
         for student in students:
-            avg = Grade.objects.filter(
-                student=student,
-                evaluation__classroom_id=classroom_id,
-                evaluation__period=period
-            ).aggregate(avg_score=Avg('score'))['avg_score'] or 0.0
+            average = moyenne_generale(student, classroom_id, period)
+            if average is not None:
+                rankings.append({'student': student, 'average': average})
 
-            rankings.append({
-                'student': student,
-                'average': round(float(avg), 2)
-            })
-
-        # Classement par moyenne décroissante
         rankings.sort(key=lambda x: x['average'], reverse=True)
         total_students = len(rankings)
 
