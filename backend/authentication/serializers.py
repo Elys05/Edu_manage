@@ -28,7 +28,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         }
         return data
 
-
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -40,6 +39,11 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'date_joined']
 
 
+class ProfileSerializer(UserSerializer):
+    class Meta(UserSerializer.Meta):
+        read_only_fields = ['id', 'username', 'role', 'is_active', 'date_joined']
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, min_length=6)
     password_confirm = serializers.CharField(write_only=True, required=True)
@@ -48,7 +52,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
-            'role', 'password', 'password_confirm', 'phone', 'address'
+            'password', 'password_confirm', 'phone', 'address'
         ]
 
     def validate(self, attrs):

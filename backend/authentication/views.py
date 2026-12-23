@@ -8,9 +8,10 @@ from drf_spectacular.utils import extend_schema
 from .serializers import (
     CustomTokenObtainPairSerializer,
     UserSerializer,
+    ProfileSerializer,
     RegisterSerializer
 )
-from .permissions import IsAdminUserOnly, IsAdminOrGestionnaire
+from .permissions import IsAdminUserOnly
 
 User = get_user_model()
 
@@ -35,11 +36,11 @@ class CurrentUserProfileView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        serializer = UserSerializer(request.user)
+        serializer = ProfileSerializer(request.user)
         return Response(serializer.data)
 
     def put(self, request):
-        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        serializer = ProfileSerializer(request.user, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
@@ -51,7 +52,7 @@ class UserViewSet(viewsets.ModelViewSet):
     """Gestion des comptes utilisateurs par l'administration."""
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [IsAdminOrGestionnaire]
+    permission_classes = [IsAdminUserOnly]
     filterset_fields = ['role', 'is_active']
     search_fields = ['username', 'email', 'first_name', 'last_name']
     ordering_fields = ['date_joined', 'username', 'role']
