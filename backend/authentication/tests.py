@@ -1,3 +1,24 @@
-from django.test import TestCase
+from rest_framework.test import APITestCase
 
-# Create your tests here.
+from .models import User
+
+
+class RolesTests(APITestCase):
+    def test_inscription_admin_ignoree(self):
+        data = {'username': 'x', 'email': 'x@test.com', 'role': 'ADMIN',
+                'password': 'Secret#2026', 'password_confirm': 'Secret#2026'}
+        response = self.client.post('/api/auth/register', data, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='x').role, 'ELEVE')
+
+    def test_eleve_ne_change_pas_son_role(self):
+        eleve = User.objects.create_user('eleve', 'e@test.com', 'Secret#2026')
+        self.client.force_authenticate(eleve)
+        self.client.put('/api/auth/profile', {'role': 'ADMIN'}, format='json')
+        eleve.refresh_from_db()
+        self.assertEqual(eleve.role, 'ELEVE')
+
+    def test_gestionnaire_sans_acces_aux_comptes(self):
+        gest = User.objects.create_user('gest', 'g@test.com', 'Secret#2026', role='GESTIONNAIRE')
+        self.client.force_authenticate(gest)
+        self.assertEqual(self.client.get('/api/users/').status_code, 403)

@@ -1,3 +1,36 @@
-from django.test import TestCase
+from datetime import date
+from decimal import Decimal
 
-# Create your tests here.
+from rest_framework.test import APITestCase
+
+from authentication.models import User
+from core.models import SchoolYear
+from .models import Classroom, Evaluation, Grade, StudentProfile, Subject, TeacherProfile
+from .services import moyenne_generale
+
+
+class NotesTests(APITestCase):
+    def setUp(self):
+        year = SchoolYear.objects.create(name='2026-2027', start_date=date(2026, 9, 15), end_date=date(2027, 6, 30))
+        self.classe = Classroom.objects.create(name='Tle D', level='Lycée', school_year=year)
+        math = Subject.objects.create(name='Mathématiques', code='MATH', coefficient=4)
+        self.prof = User.objects.create_user('prof', 'p@test.com', 'Secret#2026', role='ENSEIGNANT')
+        teacher = TeacherProfile.objects.create(user=self.prof, matricule='ENS-1')
+        user = User.objects.create_user('eleve', 'e@test.com', 'Secret#2026')
+        self.eleve = StudentProfile.objects.create(user=user, matricule='ELV-1', current_class=self.classe)
+        commun = {'classroom': self.classe, 'subject': math, 'teacher': teacher, 'date': date(2026, 10, 20)}
+        self.devoir = Evaluation.objects.create(title='Devoir', coefficient=2, max_score=20, **commun)
+        self.interro = Evaluation.objects.create(title='Interro', coefficient=1, max_score=10, **commun)
+
+    def test_moyenne_ponderee(self):
+        Grade.objects.create(evaluation=self.devoir, student=self.eleve, score=10)
+        Grade.objects.create(evaluation=self.interro, student=self.eleve, score=10)
+        self.assertEqual(moyenne_generale(self.eleve, self.classe.id, 'Trimestre 1'), Decimal('13.33'))
+
+    def test_sans_note(self):
+        self.assertIsNone(moyenne_generale(self.eleve, self.classe.id, 'Trimestre 1'))
+
+    def test_note_hors_bareme_refusee(self):
+        self.client.force_authenticate(self.prof)
+        data = {'evaluation': self.interro.id, 'student': self.eleve.id, 'score': 11}
+        self.assertEqual(self.client.post('/api/notes/', data, format='json').status_code, 400)
