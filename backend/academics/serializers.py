@@ -1,0 +1,160 @@
+from rest_framework import serializers
+from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
+from authentication.serializers import UserSerializer
+from authentication.models import User
+
+
+class SubjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subject
+        fields = '__all__'
+
+
+class ClassroomSerializer(serializers.ModelSerializer):
+    school_year_name = serializers.ReadOnlyField(source='school_year.name')
+    main_teacher_name = serializers.ReadOnlyField(source='main_teacher.get_full_name')
+    students_count = serializers.IntegerField(source='students.count', read_only=True)
+
+    class Meta:
+        model = Classroom
+        fields = '__all__'
+
+
+class TeacherProfileSerializer(serializers.ModelSerializer):
+    user_details = UserSerializer(source='user', read_only=True)
+    subjects_details = SubjectSerializer(source='subjects', many=True, read_only=True)
+
+    class Meta:
+        model = TeacherProfile
+        fields = '__all__'
+
+
+class StudentProfileSerializer(serializers.ModelSerializer):
+    user_details = UserSerializer(source='user', read_only=True)
+    classroom_name = serializers.ReadOnlyField(source='current_class.name')
+    parent_name = serializers.ReadOnlyField(source='parent.get_full_name')
+
+    class Meta:
+        model = StudentProfile
+        fields = '__all__'
+
+
+class StudentCreateSerializer(serializers.Serializer):
+    """Permet de créer un élève avec son compte utilisateur en une seule requête."""
+    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=6)
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    phone = serializers.CharField(max_length=25, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    matricule = serializers.CharField(max_length=50)
+    current_class_id = serializers.IntegerField(required=False, allow_null=True)
+    parent_id = serializers.IntegerField(required=False, allow_null=True)
+    blood_group = serializers.CharField(max_length=5, required=False, allow_blank=True)
+    emergency_contact = serializers.CharField(max_length=100, required=False, allow_blank=True)
+
+    def create(self, validated_data):
+        matricule = validated_data.pop('matricule')
+        current_class_id = validated_data.pop('current_class_id', None)
+        parent_id = validated_data.pop('parent_id', None)
+        blood_group = validated_data.pop('blood_group', '')
+        emergency_contact = validated_data.pop('emergency_contact', '')
+        password = validated_data.pop('password')
+
+        user = User.objects.create_user(
+            role=User.RoleChoices.ELEVE,
+            password=password,
+            **validated_data
+        )
+
+        student_profile = StudentProfile.objects.create(
+            user=user,
+            matricule=matricule,
+            current_class_id=current_class_id,
+            parent_id=parent_id,
+            blood_group=blood_group,
+            emergency_contact=emergency_contact
+        )
+        return student_profile
+
+
+class TeacherCreateSerializer(serializers.Serializer):
+    """Permet de créer un enseignant avec son compte utilisateur."""
+    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=6)
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    phone = serializers.CharField(max_length=25, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    matricule = serializers.CharField(max_length=50)
+    speciality = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    qualification = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    subject_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+    def create(self, validated_data):
+        matricule = validated_data.pop('matricule')
+        speciality = validated_data.pop('speciality', '')
+        qualification = validated_data.pop('qualification', '')
+        subject_ids = validated_data.pop('subject_ids', [])
+        password = validated_data.pop('password')
+
+        user = User.objects.create_user(
+            role=User.RoleChoices.ENSEIGNANT,
+            password=password,
+            **validated_data
+        )
+
+        teacher_profile = TeacherProfile.objects.create(
+            user=user,
+            matricule=matricule,
+            speciality=speciality,
+            qualification=qualification
+        )
+        if subject_ids:
+            teacher_profile.subjects.set(subject_ids)
+        return teacher_profile
+
+
+class TimetableSerializer(serializers.ModelSerializer):
+    classroom_name = serializers.ReadOnlyField(source='classroom.name')
+    subject_name = serializers.ReadOnlyField(source='subject.name')
+    teacher_name = serializers.ReadOnlyField(source='teacher.user.get_full_name')
+
+    class Meta:
+        model = Timetable
+        fields = '__all__'
+
+
+class EvaluationSerializer(serializers.ModelSerializer):
+    classroom_name = serializers.ReadOnlyField(source='classroom.name')
+    subject_name = serializers.ReadOnlyField(source='subject.name')
+    teacher_name = serializers.ReadOnlyField(source='teacher.user.get_full_name')
+
+    class Meta:
+        model = Evaluation
+        fields = '__all__'
+
+
+class GradeSerializer(serializers.ModelSerializer):
+    student_name = serializers.ReadOnlyField(source='student.user.get_full_name')
+    student_matricule = serializers.ReadOnlyField(source='student.matricule')
+    subject_name = serializers.ReadOnlyField(source='evaluation.subject.name')
+    evaluation_title = serializers.ReadOnlyField(source='evaluation.title')
+    max_score = serializers.ReadOnlyField(source='evaluation.max_score')
+
+    class Meta:
+        model = Grade
+        fields = '__all__'
+
+
+class ReportCardSerializer(serializers.ModelSerializer):
+    student_name = serializers.ReadOnlyField(source='student.user.get_full_name')
+    student_matricule = serializers.ReadOnlyField(source='student.matricule')
+    classroom_name = serializers.ReadOnlyField(source='classroom.name')
+
+    class Meta:
+        model = ReportCard
+        fields = '__all__'
+

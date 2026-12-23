@@ -1,0 +1,190 @@
+from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django.db.models import Avg
+from drf_spectacular.utils import extend_schema
+
+from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
+from .serializers import (
+    ClassroomSerializer,
+    SubjectSerializer,
+    TeacherProfileSerializer,
+    TeacherCreateSerializer,
+    StudentProfileSerializer,
+    StudentCreateSerializer,
+    TimetableSerializer,
+    EvaluationSerializer,
+    GradeSerializer,
+    ReportCardSerializer
+)
+from authentication.permissions import ReadOnlyOrStaff, IsEnseignantOrStaff, IsAdminOrGestionnaire
+
+
+@extend_schema(tags=['Pédagogie - Classes'])
+class ClassroomViewSet(viewsets.ModelViewSet):
+    """Gestion des classes et de leurs effectifs (/api/classes)."""
+    queryset = Classroom.objects.all().select_related('school_year', 'main_teacher')
+    serializer_class = ClassroomSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    filterset_fields = ['level', 'school_year']
+    search_fields = ['name']
+
+
+@extend_schema(tags=['Pédagogie - Matières'])
+class SubjectViewSet(viewsets.ModelViewSet):
+    """Gestion des matières enseignées (/api/matieres)."""
+    queryset = Subject.objects.all()
+    serializer_class = SubjectSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    search_fields = ['name', 'code']
+
+
+@extend_schema(tags=['Enseignants'])
+class TeacherViewSet(viewsets.ModelViewSet):
+    """Gestion des enseignants (/api/enseignants)."""
+    queryset = TeacherProfile.objects.all().select_related('user').prefetch_related('subjects')
+    serializer_class = TeacherProfileSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    filterset_fields = ['speciality']
+    search_fields = ['matricule', 'user__first_name', 'user__last_name', 'user__email']
+
+    def create(self, request, *args, **kwargs):
+        serializer = TeacherCreateSerializer(data=request.data)
+        if serializer.is_valid():
+            teacher = serializer.save()
+            return Response(TeacherProfileSerializer(teacher).data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@extend_schema(tags=['Élèves'])
+class StudentViewSet(viewsets.ModelViewSet):
+    """Gestion des élèves et inscriptions (/api/eleves)."""
+    queryset = StudentProfile.objects.all().select_related('user', 'current_class', 'parent')
+    serializer_class = StudentProfileSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    filterset_fields = ['current_class', 'blood_group']
+    search_fields = ['matricule', 'user__first_name', 'user__last_name', 'user__email']
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset()
+        if user.is_authenticated:
+            if user.role == 'ELEVE':
+                return qs.filter(user=user)
+            if user.role == 'PARENT':
+                return qs.filter(parent=user)
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        serializer = StudentCreateSerializer(data=request.data)
+        if serializer.is_valid():
+            student = serializer.save()
+            return Response(StudentProfileSerializer(student).data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@extend_schema(tags=['Emplois du temps'])
+class TimetableViewSet(viewsets.ModelViewSet):
+    """Gestion des emplois du temps (/api/emplois-du-temps)."""
+    queryset = Timetable.objects.all().select_related('classroom', 'subject', 'teacher__user')
+    serializer_class = TimetableSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    filterset_fields = ['classroom', 'day_of_week', 'teacher']
+
+
+@extend_schema(tags=['Évaluations'])
+class EvaluationViewSet(viewsets.ModelViewSet):
+    """Gestion des devoirs, examens et interrogations."""
+    queryset = Evaluation.objects.all().select_related('classroom', 'subject', 'teacher__user')
+    serializer_class = EvaluationSerializer
+    permission_classes = [IsEnseignantOrStaff]
+    filterset_fields = ['classroom', 'subject', 'period', 'evaluation_type']
+
+
+@extend_schema(tags=['Notes'])
+class GradeViewSet(viewsets.ModelViewSet):
+    """Gestion et saisie des notes (/api/notes)."""
+    queryset = Grade.objects.all().select_related('evaluation__subject', 'student__user')
+    serializer_class = GradeSerializer
+    permission_classes = [IsEnseignantOrStaff]
+    filterset_fields = ['evaluation', 'student', 'evaluation__classroom', 'evaluation__period']
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset()
+        if user.is_authenticated:
+            if user.role == 'ELEVE':
+                return qs.filter(student__user=user)
+            if user.role == 'PARENT':
+                return qs.filter(student__parent=user)
+        return qs
+
+
+@extend_schema(tags=['Bulletins Scolaires'])
+class ReportCardViewSet(viewsets.ModelViewSet):
+    """Génération et consultation des bulletins de notes (/api/bulletins)."""
+    queryset = ReportCard.objects.all().select_related('student__user', 'classroom')
+    serializer_class = ReportCardSerializer
+    permission_classes = [ReadOnlyOrStaff]
+    filterset_fields = ['student', 'classroom', 'period']
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset()
+        if user.is_authenticated:
+            if user.role == 'ELEVE':
+                return qs.filter(student__user=user)
+            if user.role == 'PARENT':
+                return qs.filter(student__parent=user)
+        return qs
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAdminOrGestionnaire])
+    def calculate_for_class(self, request):
+        """Action pour calculer et générer automatiquement les bulletins pour une classe et une période."""
+        classroom_id = request.data.get('classroom_id')
+        period = request.data.get('period', 'Trimestre 1')
+
+        if not classroom_id:
+            return Response({'error': 'classroom_id est requis.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        students = StudentProfile.objects.filter(current_class_id=classroom_id)
+        if not students.exists():
+            return Response({'message': 'Aucun élève trouvé dans cette classe.'}, status=status.HTTP_404_NOT_FOUND)
+
+        rankings = []
+        for student in students:
+            avg = Grade.objects.filter(
+                student=student,
+                evaluation__classroom_id=classroom_id,
+                evaluation__period=period
+            ).aggregate(avg_score=Avg('score'))['avg_score'] or 0.0
+
+            rankings.append({
+                'student': student,
+                'average': round(float(avg), 2)
+            })
+
+        # Classement par moyenne décroissante
+        rankings.sort(key=lambda x: x['average'], reverse=True)
+        total_students = len(rankings)
+
+        generated_reports = []
+        for index, item in enumerate(rankings, start=1):
+            report, _ = ReportCard.objects.update_or_create(
+                student=item['student'],
+                classroom_id=classroom_id,
+                period=period,
+                defaults={
+                    'general_average': item['average'],
+                    'rank': index,
+                    'total_students': total_students,
+                    'decision': 'Tableau d honneur' if item['average'] >= 14 else ('Encouragements' if item['average'] >= 12 else 'Passable')
+                }
+            )
+            generated_reports.append(report)
+
+        return Response({
+            'message': f"{len(generated_reports)} bulletins générés avec succès.",
+            'period': period,
+            'classroom_id': classroom_id
+        }, status=status.HTTP_200_OK)
