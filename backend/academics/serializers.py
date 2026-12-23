@@ -58,6 +58,7 @@ class StudentCreateSerializer(serializers.Serializer):
     blood_group = serializers.CharField(max_length=5, required=False, allow_blank=True)
     emergency_contact = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
+    @transaction.atomic
     def create(self, validated_data):
         matricule = validated_data.pop('matricule')
         current_class_id = validated_data.pop('current_class_id', None)
@@ -82,7 +83,6 @@ class StudentCreateSerializer(serializers.Serializer):
         )
         return student_profile
 
-@transaction.atomic
 class TeacherCreateSerializer(serializers.Serializer):
     """Permet de créer un enseignant avec son compte utilisateur."""
     username = serializers.CharField(max_length=150, validators=[UniqueValidator(User.objects.all())])
@@ -96,7 +96,8 @@ class TeacherCreateSerializer(serializers.Serializer):
     speciality = serializers.CharField(max_length=100, required=False, allow_blank=True)
     qualification = serializers.CharField(max_length=100, required=False, allow_blank=True)
     subject_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
-
+    
+    @transaction.atomic
     def create(self, validated_data):
         matricule = validated_data.pop('matricule')
         speciality = validated_data.pop('speciality', '')
