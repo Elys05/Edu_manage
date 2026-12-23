@@ -19,6 +19,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
     """
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [ReadOnlyOrStaff]
     filterset_fields = ['status', 'category']
     search_fields = ['title', 'description', 'category']

@@ -1,3 +1,4 @@
+from attr import attrs
 from rest_framework import serializers
 from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
 from authentication.serializers import UserSerializer
@@ -135,8 +136,6 @@ class EvaluationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Evaluation
         fields = '__all__'
-
-
 class GradeSerializer(serializers.ModelSerializer):
     student_name = serializers.ReadOnlyField(source='student.user.get_full_name')
     student_matricule = serializers.ReadOnlyField(source='student.matricule')
@@ -148,6 +147,14 @@ class GradeSerializer(serializers.ModelSerializer):
         model = Grade
         fields = '__all__'
 
+    def validate(self, attrs):
+        evaluation = attrs.get('evaluation') or self.instance.evaluation
+        score = attrs.get('score', getattr(self.instance, 'score', None))
+        if not 0 <= score <= evaluation.max_score:
+            raise serializers.ValidationError(
+                {'score': f'La note doit être comprise entre 0 et {evaluation.max_score}.'}
+            )
+        return attrs
 
 class ReportCardSerializer(serializers.ModelSerializer):
     student_name = serializers.ReadOnlyField(source='student.user.get_full_name')
