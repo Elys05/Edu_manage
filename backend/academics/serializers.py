@@ -41,11 +41,9 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         model = StudentProfile
         fields = '__all__'
 
-@transaction.atomic
 class StudentCreateSerializer(serializers.Serializer):
     """Permet de créer un élève avec son compte utilisateur en une seule requête."""
     username = serializers.CharField(max_length=150, validators=[UniqueValidator(User.objects.all())])
-
     email = serializers.EmailField(validators=[UniqueValidator(User.objects.all())])
     password = serializers.CharField(write_only=True, min_length=6)
     first_name = serializers.CharField(max_length=150)
