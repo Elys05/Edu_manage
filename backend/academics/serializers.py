@@ -1,3 +1,5 @@
+from django.db import transaction
+from rest_framework.validators import UniqueValidator
 from attr import attrs
 from rest_framework import serializers
 from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
@@ -39,17 +41,18 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         model = StudentProfile
         fields = '__all__'
 
-
+@transaction.atomic
 class StudentCreateSerializer(serializers.Serializer):
     """Permet de créer un élève avec son compte utilisateur en une seule requête."""
-    username = serializers.CharField(max_length=150)
-    email = serializers.EmailField()
+    username = serializers.CharField(max_length=150, validators=[UniqueValidator(User.objects.all())])
+
+    email = serializers.EmailField(validators=[UniqueValidator(User.objects.all())])
     password = serializers.CharField(write_only=True, min_length=6)
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
     phone = serializers.CharField(max_length=25, required=False, allow_blank=True)
     address = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    matricule = serializers.CharField(max_length=50)
+    matricule = serializers.CharField(max_length=50, validators=[UniqueValidator(StudentProfile.objects.all())])
     current_class_id = serializers.IntegerField(required=False, allow_null=True)
     parent_id = serializers.IntegerField(required=False, allow_null=True)
     blood_group = serializers.CharField(max_length=5, required=False, allow_blank=True)
@@ -79,17 +82,17 @@ class StudentCreateSerializer(serializers.Serializer):
         )
         return student_profile
 
-
+@transaction.atomic
 class TeacherCreateSerializer(serializers.Serializer):
     """Permet de créer un enseignant avec son compte utilisateur."""
-    username = serializers.CharField(max_length=150)
-    email = serializers.EmailField()
+    username = serializers.CharField(max_length=150, validators=[UniqueValidator(User.objects.all())])
+    email = serializers.EmailField(validators=[UniqueValidator(User.objects.all())])
     password = serializers.CharField(write_only=True, min_length=6)
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
     phone = serializers.CharField(max_length=25, required=False, allow_blank=True)
     address = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    matricule = serializers.CharField(max_length=50)
+    matricule = serializers.CharField(max_length=50, validators=[UniqueValidator(TeacherProfile.objects.all())])
     speciality = serializers.CharField(max_length=100, required=False, allow_blank=True)
     qualification = serializers.CharField(max_length=100, required=False, allow_blank=True)
     subject_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
