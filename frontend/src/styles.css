@@ -13,3 +13,13 @@ input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1
 button { background: #2451d6; border-color: #2451d6; color: #fff; cursor: pointer; }
 button:disabled { opacity: .6; }
 .error { color: #b3261e; margin: 0; }
+nav { display: flex; gap: 16px; }
+nav a { color: #1d2433; text-decoration: none; padding: 4px 0; }
+nav a.active { color: #2451d6; border-bottom: 2px solid #2451d6; }
+header { flex-wrap: wrap; gap: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 12px; }
+select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #c6ccda; background: #fff; }
+.table { overflow-x: auto; padding: 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e1e5ee; }

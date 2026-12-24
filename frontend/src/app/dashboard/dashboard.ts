@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { Auth } from '../auth/auth';
+import { Header } from '../layout/header';
 
 type Value = string | number | null;
 
@@ -31,11 +31,9 @@ const LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-dashboard',
+  imports: [Header],
   template: `
-    <header>
-      <strong>EduManage</strong>
-      <button (click)="auth.logout()">Déconnexion</button>
-    </header>
+    <app-header />
     <main>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
@@ -63,7 +61,6 @@ const LABELS: Record<string, string> = {
   `,
 })
 export class Dashboard {
-  auth = inject(Auth);
   data = signal<Stats | null>(null);
   items = signal<{ label: string; value: Value }[]>([]);
   error = signal('');
