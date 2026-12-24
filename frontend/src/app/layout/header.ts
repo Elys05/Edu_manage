@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Auth } from '../auth/auth';
 
@@ -11,6 +12,9 @@ import { Auth } from '../auth/auth';
       <nav>
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
+        @if (canGrade()) {
+          <a routerLink="/notes" routerLinkActive="active">Notes</a>
+        }
       </nav>
       <button (click)="auth.logout()">Déconnexion</button>
     </header>
@@ -18,4 +22,11 @@ import { Auth } from '../auth/auth';
 })
 export class Header {
   auth = inject(Auth);
+  canGrade = signal(false);
+
+  constructor() {
+    inject(HttpClient)
+      .get<{ role: string }>('/api/auth/profile')
+      .subscribe((user) => this.canGrade.set(['ADMIN', 'GESTIONNAIRE', 'ENSEIGNANT'].includes(user.role)));
+  }
 }

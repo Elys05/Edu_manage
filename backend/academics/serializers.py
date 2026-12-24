@@ -1,10 +1,10 @@
 from django.db import transaction
 from rest_framework.validators import UniqueValidator
-from attr import attrs
 from rest_framework import serializers
 from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
 from authentication.serializers import UserSerializer
 from authentication.models import User
+from .services import est_affecte
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -138,6 +138,27 @@ class EvaluationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Evaluation
         fields = '__all__'
+        extra_kwargs = {'teacher': {'required': False}}
+
+    def validate(self, attrs):
+        def valeur(champ):
+            return attrs.get(champ, getattr(self.instance, champ, None))
+
+        user = self.context['request'].user
+        if user.role == 'ENSEIGNANT':
+            profil = getattr(user, 'teacher_profile', None)
+            if not profil or not est_affecte(profil, valeur('classroom'), valeur('subject')):
+                raise serializers.ValidationError(
+                    {'classroom': "Vous n'enseignez pas cette matière dans cette classe."}
+                )
+            attrs['teacher'] = profil
+        elif not valeur('teacher'):
+            raise serializers.ValidationError({'teacher': 'Ce champ est obligatoire.'})
+
+        for champ in ('max_score', 'coefficient'):
+            if champ in attrs and attrs[champ] <= 0:
+                raise serializers.ValidationError({champ: 'La valeur doit être supérieure à 0.'})
+        return attrs
 class GradeSerializer(serializers.ModelSerializer):
     student_name = serializers.ReadOnlyField(source='student.user.get_full_name')
     student_matricule = serializers.ReadOnlyField(source='student.matricule')
@@ -151,12 +172,25 @@ class GradeSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         evaluation = attrs.get('evaluation') or self.instance.evaluation
+        student = attrs.get('student') or self.instance.student
+        user = self.context['request'].user
+        if user.role == 'ENSEIGNANT' and evaluation.teacher.user_id != user.id:
+            raise serializers.ValidationError({'evaluation': "Cette évaluation n'est pas la vôtre."})
+        if ('student' in attrs or 'evaluation' in attrs) and student.current_class_id != evaluation.classroom_id:
+            raise serializers.ValidationError({'student': "Cet élève n'est pas dans la classe évaluée."})
         score = attrs.get('score', getattr(self.instance, 'score', None))
         if not 0 <= score <= evaluation.max_score:
             raise serializers.ValidationError(
                 {'score': f'La note doit être comprise entre 0 et {evaluation.max_score}.'}
             )
         return attrs
+
+class SaisieNoteSerializer(serializers.Serializer):
+    """Une ligne de la saisie groupée. Une note vide (null) efface la note."""
+    student = serializers.IntegerField()
+    score = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
+    comment = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
 
 class ReportCardSerializer(serializers.ModelSerializer):
     student_name = serializers.ReadOnlyField(source='student.user.get_full_name')

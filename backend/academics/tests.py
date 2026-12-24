@@ -34,3 +34,23 @@ class NotesTests(APITestCase):
         self.client.force_authenticate(self.prof)
         data = {'evaluation': self.interro.id, 'student': self.eleve.id, 'score': 11}
         self.assertEqual(self.client.post('/api/notes/', data, format='json').status_code, 400)
+
+    def test_enseignant_limite_a_ses_evaluations(self):
+        autre = User.objects.create_user('autre', 'a@test.com', 'Secret#2026', role='ENSEIGNANT')
+        TeacherProfile.objects.create(user=autre, matricule='ENS-2')
+        self.client.force_authenticate(autre)
+        url = f'/api/evaluations/{self.devoir.id}/notes/'
+        self.assertEqual(self.client.get(url).status_code, 404)
+        data = {'evaluation': self.devoir.id, 'student': self.eleve.id, 'score': 12}
+        self.assertEqual(self.client.post('/api/notes/', data, format='json').status_code, 400)
+
+    def test_saisie_groupee(self):
+        self.client.force_authenticate(self.prof)
+        url = f'/api/evaluations/{self.devoir.id}/notes/'
+        ligne = {'student': self.eleve.id, 'score': 15}
+        self.assertEqual(self.client.put(url, [ligne], format='json').status_code, 200)
+        self.assertEqual(Grade.objects.get().score, 15)
+        self.assertEqual(self.client.put(url, [{**ligne, 'score': 25}], format='json').status_code, 400)
+        self.assertEqual(Grade.objects.get().score, 15)
+        self.client.put(url, [{**ligne, 'score': None}], format='json')
+        self.assertFalse(Grade.objects.exists())

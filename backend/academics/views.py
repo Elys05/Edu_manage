@@ -2,6 +2,7 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
+from django.db import transaction
 
 from .models import Classroom, Subject, TeacherProfile, StudentProfile, Timetable, Evaluation, Grade, ReportCard
 from .serializers import (
@@ -14,10 +15,11 @@ from .serializers import (
     TimetableSerializer,
     EvaluationSerializer,
     GradeSerializer,
-    ReportCardSerializer
+    ReportCardSerializer,
+    SaisieNoteSerializer
 )
 from authentication.permissions import ReadOnlyOrStaff, IsEnseignantOrStaff, IsAdminOrGestionnaire
-from .services import moyenne_generale
+from .services import moyenne_generale, affectations
 
 @extend_schema(tags=['Pédagogie - Classes'])
 class ClassroomViewSet(viewsets.ModelViewSet):
@@ -99,6 +101,64 @@ class EvaluationViewSet(viewsets.ModelViewSet):
     permission_classes = [IsEnseignantOrStaff]
     filterset_fields = ['classroom', 'subject', 'period', 'evaluation_type']
 
+    def get_queryset(self):
+        qs = super().get_queryset().order_by('-date', '-id')
+        if self.request.user.role == 'ENSEIGNANT':
+            return qs.filter(teacher__user=self.request.user)
+        return qs
+
+    @action(detail=False)
+    def affectations(self, request):
+        """Classes et matières de l'enseignant connecté."""
+        profil = getattr(request.user, 'teacher_profile', None)
+        return Response([
+            {'classroom': c.id, 'classroom_name': c.name, 'subject': m.id, 'subject_name': m.name}
+            for c, m in (affectations(profil) if profil else [])
+        ])
+
+    @action(detail=True, methods=['get', 'put'])
+    def notes(self, request, pk=None):
+        """Lecture et saisie des notes de toute la classe."""
+        evaluation = self.get_object()
+        eleves = StudentProfile.objects.filter(current_class=evaluation.classroom).select_related('user')
+        eleves = eleves.order_by('user__last_name', 'user__first_name', 'id')
+
+        if request.method == 'PUT':
+            serializer = SaisieNoteSerializer(data=request.data, many=True)
+            serializer.is_valid(raise_exception=True)
+            ids = {e.id for e in eleves}
+            for ligne in serializer.validated_data:
+                score = ligne['score']
+                if ligne['student'] not in ids:
+                    return Response({'detail': "Un élève n'est pas dans cette classe."}, status=400)
+                if score is not None and not 0 <= score <= evaluation.max_score:
+                    return Response(
+                        {'detail': f'Les notes doivent être comprises entre 0 et {evaluation.max_score}.'},
+                        status=400,
+                    )
+            with transaction.atomic():
+                for ligne in serializer.validated_data:
+                    cle = {'evaluation': evaluation, 'student_id': ligne['student']}
+                    if ligne['score'] is None:
+                        Grade.objects.filter(**cle).delete()
+                    else:
+                        Grade.objects.update_or_create(
+                            **cle,
+                            defaults={'score': ligne['score'], 'comment': ligne.get('comment', '')},
+                        )
+
+        existantes = {g.student_id: g for g in evaluation.grades.all()}
+        return Response([
+            {
+                'student': e.id,
+                'matricule': e.matricule,
+                'name': f'{e.user.last_name} {e.user.first_name}',
+                'score': existantes[e.id].score if e.id in existantes else None,
+                'comment': existantes[e.id].comment if e.id in existantes else '',
+            }
+            for e in eleves
+        ])
+
 
 @extend_schema(tags=['Notes'])
 class GradeViewSet(viewsets.ModelViewSet):
@@ -116,6 +176,8 @@ class GradeViewSet(viewsets.ModelViewSet):
                 return qs.filter(student__user=user)
             if user.role == 'PARENT':
                 return qs.filter(student__parent=user)
+            if user.role == 'ENSEIGNANT':
+                return qs.filter(evaluation__teacher__user=user)
         return qs
 
 

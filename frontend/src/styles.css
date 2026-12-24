@@ -23,3 +23,6 @@ select { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px soli
 .table { overflow-x: auto; padding: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e1e5ee; }
+.success { color: #1b6e3a; }
+input.score { width: 90px; }
+td input:not(.score) { width: 100%; min-width: 140px; }
