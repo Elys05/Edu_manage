@@ -58,7 +58,7 @@ class TeacherViewSet(viewsets.ModelViewSet):
 @extend_schema(tags=['Élèves'])
 class StudentViewSet(viewsets.ModelViewSet):
     """Gestion des élèves et inscriptions (/api/eleves)."""
-        queryset = StudentProfile.objects.all().select_related('user', 'current_class', 'parent').order_by('user__last_name', 'user__first_name', 'id')
+    queryset = StudentProfile.objects.all().select_related('user', 'current_class', 'parent').order_by('user__last_name', 'user__first_name', 'id')
     serializer_class = StudentProfileSerializer
     permission_classes = [ReadOnlyOrStaff]
     filterset_fields = ['current_class', 'blood_group']
