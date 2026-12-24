@@ -54,3 +54,26 @@ class NotesTests(APITestCase):
         self.assertEqual(Grade.objects.get().score, 15)
         self.client.put(url, [{**ligne, 'score': None}], format='json')
         self.assertFalse(Grade.objects.exists())
+
+    def test_bulletins_ex_aequo_et_acces(self):
+        def nouvel_eleve(nom):
+            user = User.objects.create_user(nom, f'{nom}@test.com', 'Secret#2026')
+            return StudentProfile.objects.create(user=user, matricule=nom, current_class=self.classe)
+
+        notes = [(self.eleve, 15), (nouvel_eleve('b'), 15), (nouvel_eleve('c'), 8)]
+        for eleve, score in notes:
+            Grade.objects.create(evaluation=self.devoir, student=eleve, score=score)
+
+        gest = User.objects.create_user('gest', 'g@test.com', 'Secret#2026', role='GESTIONNAIRE')
+        self.client.force_authenticate(gest)
+        data = {'classroom_id': self.classe.id, 'period': 'Trimestre 1'}
+        response = self.client.post('/api/bulletins/calculate_for_class/', data, format='json')
+        self.assertEqual(response.status_code, 200)
+        cartes = self.client.get('/api/bulletins/').data['results']
+        self.assertEqual([c['rank'] for c in cartes], [1, 1, 3])
+        self.assertEqual(cartes[2]['decision'], 'Insuffisant')
+
+        self.client.force_authenticate(self.eleve.user)
+        self.assertEqual(self.client.get('/api/bulletins/').data['count'], 1)
+        autre = next(c for c in cartes if c['student'] != self.eleve.id)
+        self.assertEqual(self.client.get(f"/api/bulletins/{autre['id']}/details/").status_code, 404)

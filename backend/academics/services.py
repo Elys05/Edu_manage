@@ -4,8 +4,12 @@ from decimal import Decimal, ROUND_HALF_UP
 from .models import Grade, Timetable
 
 
-def moyenne_generale(student, classroom_id, period):
-    """Moyenne sur 20, pondérée par évaluation puis par matière. None si aucune note."""
+def arrondi(valeur):
+    return valeur.quantize(Decimal('0.01'), ROUND_HALF_UP)
+
+
+def moyennes_par_matiere(student, classroom_id, period):
+    """Liste de couples (matière, moyenne sur 20 non arrondie), triée par nom de matière."""
     notes = Grade.objects.filter(
         student=student,
         evaluation__classroom_id=classroom_id,
@@ -19,15 +23,33 @@ def moyenne_generale(student, classroom_id, period):
         total[0] += note.score * 20 / ev.max_score * ev.coefficient
         total[1] += ev.coefficient
 
+    return sorted(
+        ((matiere, somme / poids) for matiere, (somme, poids) in matieres.items() if poids),
+        key=lambda couple: couple[0].name,
+    )
+
+
+def moyenne_generale(student, classroom_id, period):
+    """Moyenne sur 20, pondérée par évaluation puis par matière. None si aucune note."""
     points = coefficients = Decimal(0)
-    for matiere, (somme, poids) in matieres.items():
-        if poids:
-            points += somme / poids * matiere.coefficient
-            coefficients += matiere.coefficient
+    for matiere, moyenne in moyennes_par_matiere(student, classroom_id, period):
+        points += moyenne * matiere.coefficient
+        coefficients += matiere.coefficient
 
     if not coefficients:
         return None
-    return (points / coefficients).quantize(Decimal('0.01'), ROUND_HALF_UP)
+    return arrondi(points / coefficients)
+
+
+def mention(moyenne):
+    if moyenne >= 14:
+        return "Tableau d'honneur"
+    if moyenne >= 12:
+        return 'Encouragements'
+    if moyenne >= 10:
+        return 'Passable'
+    return 'Insuffisant'
+
 
 def affectations(profil):
     """Couples (classe, matière) d'un enseignant : emploi du temps et classes dont il est titulaire."""

@@ -3,6 +3,7 @@ import { authGuard } from './auth/auth-guard';
 import { Dashboard } from './dashboard/dashboard';
 import { Grades } from './grades/grades';
 import { Login } from './login/login';
+import { ReportCards } from './report-cards/report-cards';
 import { Students } from './students/students';
 
 export const routes: Routes = [
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: '', component: Dashboard, canActivate: [authGuard] },
   { path: 'eleves', component: Students, canActivate: [authGuard] },
   { path: 'notes', component: Grades, canActivate: [authGuard] },
+  { path: 'bulletins', component: ReportCards, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];

@@ -19,7 +19,7 @@ from .serializers import (
     SaisieNoteSerializer
 )
 from authentication.permissions import ReadOnlyOrStaff, IsEnseignantOrStaff, IsAdminOrGestionnaire
-from .services import moyenne_generale, affectations
+from .services import moyenne_generale, moyennes_par_matiere, affectations, arrondi, mention
 
 @extend_schema(tags=['Pédagogie - Classes'])
 class ClassroomViewSet(viewsets.ModelViewSet):
@@ -191,17 +191,31 @@ class ReportCardViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = super().get_queryset()
+        qs = super().get_queryset().order_by('classroom__name', 'period', 'rank', 'student__user__last_name', 'id')
         if user.is_authenticated:
             if user.role == 'ELEVE':
                 return qs.filter(student__user=user)
             if user.role == 'PARENT':
                 return qs.filter(student__parent=user)
+            if user.role == 'ENSEIGNANT':
+                profil = getattr(user, 'teacher_profile', None)
+                classes = {c.id for c, _ in affectations(profil)} if profil else set()
+                return qs.filter(classroom_id__in=classes)
         return qs
 
+    @action(detail=True)
+    def details(self, request, pk=None):
+        """Moyennes par matière d'un bulletin."""
+        report = self.get_object()
+        return Response([
+            {'subject': m.name, 'coefficient': m.coefficient, 'average': arrondi(moyenne)}
+            for m, moyenne in moyennes_par_matiere(report.student, report.classroom_id, report.period)
+        ])
+
     @action(detail=False, methods=['post'], permission_classes=[IsAdminOrGestionnaire])
+    @transaction.atomic
     def calculate_for_class(self, request):
-        """Action pour calculer et générer automatiquement les bulletins pour une classe et une période."""
+        """Génère les bulletins d'une classe pour une période."""
         classroom_id = request.data.get('classroom_id')
         period = request.data.get('period', 'Trimestre 1')
 
@@ -215,29 +229,32 @@ class ReportCardViewSet(viewsets.ModelViewSet):
         rankings = []
         for student in students:
             average = moyenne_generale(student, classroom_id, period)
-            if average is not None:
-                rankings.append({'student': student, 'average': average})
+            if average is None:
+                # Plus aucune note : l'ancien bulletin n'est plus valable
+                ReportCard.objects.filter(student=student, classroom_id=classroom_id, period=period).delete()
+            else:
+                rankings.append((student, average))
 
-        rankings.sort(key=lambda x: x['average'], reverse=True)
-        total_students = len(rankings)
+        rankings.sort(key=lambda item: item[1], reverse=True)
 
-        generated_reports = []
-        for index, item in enumerate(rankings, start=1):
-            report, _ = ReportCard.objects.update_or_create(
-                student=item['student'],
+        rank, previous = 0, None
+        for position, (student, average) in enumerate(rankings, start=1):
+            if average != previous:
+                rank, previous = position, average
+            ReportCard.objects.update_or_create(
+                student=student,
                 classroom_id=classroom_id,
                 period=period,
                 defaults={
-                    'general_average': item['average'],
-                    'rank': index,
-                    'total_students': total_students,
-                    'decision': 'Tableau d honneur' if item['average'] >= 14 else ('Encouragements' if item['average'] >= 12 else 'Passable')
-                }
+                    'general_average': average,
+                    'rank': rank,
+                    'total_students': len(rankings),
+                    'decision': mention(average),
+                },
             )
-            generated_reports.append(report)
 
         return Response({
-            'message': f"{len(generated_reports)} bulletins générés avec succès.",
+            'message': f"{len(rankings)} bulletins générés avec succès.",
             'period': period,
             'classroom_id': classroom_id
         }, status=status.HTTP_200_OK)

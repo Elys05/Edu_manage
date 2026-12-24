@@ -12,6 +12,7 @@ import { Auth } from '../auth/auth';
       <nav>
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
+        <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
         @if (canGrade()) {
           <a routerLink="/notes" routerLinkActive="active">Notes</a>
         }
