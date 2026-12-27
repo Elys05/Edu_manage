@@ -43,7 +43,9 @@ class SubjectViewSet(viewsets.ModelViewSet):
 @extend_schema(tags=['Enseignants'])
 class TeacherViewSet(viewsets.ModelViewSet):
     """Gestion des enseignants (/api/enseignants)."""
-    queryset = TeacherProfile.objects.all().select_related('user').prefetch_related('subjects')
+    queryset = TeacherProfile.objects.all().select_related('user').prefetch_related('subjects').order_by(
+        'user__last_name', 'user__first_name', 'id'
+    )
     serializer_class = TeacherProfileSerializer
     permission_classes = [ReadOnlyOrStaff]
     filterset_fields = ['speciality']

@@ -36,6 +36,15 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
         model = TeacherProfile
         fields = '__all__'
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request and request.user.role not in ('ADMIN', 'GESTIONNAIRE'):
+            # Coordonnées personnelles réservées à l'administration
+            details = data['user_details']
+            data['user_details'] = {k: details[k] for k in ('id', 'first_name', 'last_name')}
+        return data
+
 
 class StudentProfileSerializer(serializers.ModelSerializer):
     user_details = UserSerializer(source='user', read_only=True)

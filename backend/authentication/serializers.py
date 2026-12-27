@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 User = get_user_model()
 
@@ -58,6 +60,11 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs.get('password') != attrs.get('password_confirm'):
             raise serializers.ValidationError({"password": "Les mots de passe ne correspondent pas."})
+        compte = User(**{k: v for k, v in attrs.items() if k not in ('password', 'password_confirm')})
+        try:
+            validate_password(attrs['password'], compte)
+        except DjangoValidationError as erreur:
+            raise serializers.ValidationError({'password': erreur.messages})
         return attrs
 
     def create(self, validated_data):

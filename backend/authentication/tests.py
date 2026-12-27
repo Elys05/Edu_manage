@@ -22,3 +22,7 @@ class RolesTests(APITestCase):
         gest = User.objects.create_user('gest', 'g@test.com', 'Secret#2026', role='GESTIONNAIRE')
         self.client.force_authenticate(gest)
         self.assertEqual(self.client.get('/api/users/').status_code, 403)
+
+    def test_mot_de_passe_trop_faible_refuse(self):
+        data = {'username': 'y', 'email': 'y@test.com', 'password': '123456', 'password_confirm': '123456'}
+        self.assertEqual(self.client.post('/api/auth/register', data, format='json').status_code, 400)

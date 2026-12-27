@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../auth/auth';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <main class="card narrow">
       <h1>EduManage</h1>
@@ -22,6 +22,7 @@ import { Auth } from '../auth/auth';
         }
         <button [disabled]="loading()">{{ loading() ? 'Connexion…' : 'Se connecter' }}</button>
       </form>
+      <p>Pas de compte ? <a routerLink="/inscription">S'inscrire</a></p>
     </main>
   `,
 })

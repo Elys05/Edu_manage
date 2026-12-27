@@ -4,15 +4,19 @@ import { School } from './classes/school';
 import { Dashboard } from './dashboard/dashboard';
 import { Grades } from './grades/grades';
 import { Login } from './login/login';
+import { Register } from './register/register';
+import { Teachers } from './teachers/teachers';
 import { ReportCards } from './report-cards/report-cards';
 import { Students } from './students/students';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
+  { path: 'inscription', component: Register },
   { path: '', component: Dashboard, canActivate: [authGuard] },
   { path: 'eleves', component: Students, canActivate: [authGuard] },
   { path: 'notes', component: Grades, canActivate: [authGuard] },
   { path: 'bulletins', component: ReportCards, canActivate: [authGuard] },
   { path: 'classes', component: School, canActivate: [authGuard] },
+  { path: 'enseignants', component: Teachers, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];

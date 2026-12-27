@@ -13,6 +13,9 @@ import { Auth } from '../auth/auth';
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
         <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
+        @if (isStaff()) {
+          <a routerLink="/enseignants" routerLinkActive="active">Enseignants</a>
+        }
         @if (canGrade()) {
           <a routerLink="/notes" routerLinkActive="active">Notes</a>
           <a routerLink="/classes" routerLinkActive="active">Classes</a>
@@ -25,10 +28,14 @@ import { Auth } from '../auth/auth';
 export class Header {
   auth = inject(Auth);
   canGrade = signal(false);
+  isStaff = signal(false);
 
   constructor() {
     inject(HttpClient)
       .get<{ role: string }>('/api/auth/profile')
-      .subscribe((user) => this.canGrade.set(['ADMIN', 'GESTIONNAIRE', 'ENSEIGNANT'].includes(user.role)));
+      .subscribe((user) => {
+        this.isStaff.set(user.role === 'ADMIN' || user.role === 'GESTIONNAIRE');
+        this.canGrade.set(this.isStaff() || user.role === 'ENSEIGNANT');
+      });
   }
 }

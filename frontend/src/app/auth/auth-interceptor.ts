@@ -5,7 +5,8 @@ import { Auth } from './auth';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(Auth);
-  const isLogin = req.url.endsWith('/auth/login');
+  // La connexion et l'inscription n'envoient pas de jeton
+  const isLogin = req.url.endsWith('/auth/login') || req.url.endsWith('/auth/register');
   const token = auth.token;
 
   if (token && !isLogin) {

@@ -90,3 +90,9 @@ class NotesTests(APITestCase):
         self.assertEqual(self.client.post('/api/matieres/', nul, format='json').status_code, 400)
         doublon = {'name': 'Tle D', 'level': 'Lycée', 'school_year': self.classe.school_year_id}
         self.assertEqual(self.client.post('/api/classes/', doublon, format='json').status_code, 400)
+
+    def test_coordonnees_enseignants_masquees(self):
+        self.client.force_authenticate(self.eleve.user)
+        fiche = self.client.get('/api/enseignants/').data['results'][0]
+        self.assertNotIn('email', fiche['user_details'])
+        self.assertNotIn('phone', fiche['user_details'])
