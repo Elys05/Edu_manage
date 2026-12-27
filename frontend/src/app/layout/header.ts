@@ -13,6 +13,7 @@ import { Auth } from '../auth/auth';
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
         <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
+        <a routerLink="/absences" routerLinkActive="active">Absences</a>
         @if (isStaff()) {
           <a routerLink="/enseignants" routerLinkActive="active">Enseignants</a>
         }
