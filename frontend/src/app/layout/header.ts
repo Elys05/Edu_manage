@@ -15,6 +15,7 @@ import { Auth } from '../auth/auth';
         <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
         @if (canGrade()) {
           <a routerLink="/notes" routerLinkActive="active">Notes</a>
+          <a routerLink="/classes" routerLinkActive="active">Classes</a>
         }
       </nav>
       <button (click)="auth.logout()">Déconnexion</button>

@@ -77,3 +77,16 @@ class NotesTests(APITestCase):
         self.assertEqual(self.client.get('/api/bulletins/').data['count'], 1)
         autre = next(c for c in cartes if c['student'] != self.eleve.id)
         self.assertEqual(self.client.get(f"/api/bulletins/{autre['id']}/details/").status_code, 404)
+
+    def test_classes_et_matieres(self):
+        self.client.force_authenticate(self.prof)
+        matiere = {'name': 'SVT', 'code': 'SVT', 'coefficient': 2}
+        self.assertEqual(self.client.post('/api/matieres/', matiere, format='json').status_code, 403)
+
+        gest = User.objects.create_user('gest2', 'g2@test.com', 'Secret#2026', role='GESTIONNAIRE')
+        self.client.force_authenticate(gest)
+        self.assertEqual(self.client.post('/api/matieres/', matiere, format='json').status_code, 201)
+        nul = {'name': 'EPS', 'code': 'EPS', 'coefficient': 0}
+        self.assertEqual(self.client.post('/api/matieres/', nul, format='json').status_code, 400)
+        doublon = {'name': 'Tle D', 'level': 'Lycée', 'school_year': self.classe.school_year_id}
+        self.assertEqual(self.client.post('/api/classes/', doublon, format='json').status_code, 400)

@@ -12,6 +12,11 @@ class SubjectSerializer(serializers.ModelSerializer):
         model = Subject
         fields = '__all__'
 
+    def validate_coefficient(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Le coefficient doit être supérieur à 0.')
+        return value
+
 
 class ClassroomSerializer(serializers.ModelSerializer):
     school_year_name = serializers.ReadOnlyField(source='school_year.name')

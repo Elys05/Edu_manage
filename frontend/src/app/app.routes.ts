@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth-guard';
+import { School } from './classes/school';
 import { Dashboard } from './dashboard/dashboard';
 import { Grades } from './grades/grades';
 import { Login } from './login/login';
@@ -12,5 +13,6 @@ export const routes: Routes = [
   { path: 'eleves', component: Students, canActivate: [authGuard] },
   { path: 'notes', component: Grades, canActivate: [authGuard] },
   { path: 'bulletins', component: ReportCards, canActivate: [authGuard] },
+  { path: 'classes', component: School, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];
