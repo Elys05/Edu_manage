@@ -18,12 +18,17 @@ from .serializers import (
     ReportCardSerializer,
     SaisieNoteSerializer
 )
+from core.mixins import SuppressionProtegee
 from authentication.permissions import ReadOnlyOrStaff, IsEnseignantOrStaff, IsAdminOrGestionnaire
 from .services import moyenne_generale, moyennes_par_matiere, affectations, arrondi, mention
 
 @extend_schema(tags=['Pédagogie - Classes'])
-class ClassroomViewSet(viewsets.ModelViewSet):
+class ClassroomViewSet(SuppressionProtegee, viewsets.ModelViewSet):
     """Gestion des classes et de leurs effectifs (/api/classes)."""
+    dependances = {
+        'students': 'élèves', 'evaluations': 'évaluations', 'timetables': 'créneaux',
+        'attendances': 'présences', 'report_cards': 'bulletins',
+    }
     queryset = Classroom.objects.all().select_related('school_year', 'main_teacher')
     serializer_class = ClassroomSerializer
     permission_classes = [ReadOnlyOrStaff]
@@ -32,8 +37,9 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
 
 @extend_schema(tags=['Pédagogie - Matières'])
-class SubjectViewSet(viewsets.ModelViewSet):
+class SubjectViewSet(SuppressionProtegee, viewsets.ModelViewSet):
     """Gestion des matières enseignées (/api/matieres)."""
+    dependances = {'evaluations': 'évaluations', 'timetables': 'créneaux'}
     queryset = Subject.objects.all()
     serializer_class = SubjectSerializer
     permission_classes = [ReadOnlyOrStaff]
@@ -41,8 +47,9 @@ class SubjectViewSet(viewsets.ModelViewSet):
 
 
 @extend_schema(tags=['Enseignants'])
-class TeacherViewSet(viewsets.ModelViewSet):
+class TeacherViewSet(SuppressionProtegee, viewsets.ModelViewSet):
     """Gestion des enseignants (/api/enseignants)."""
+    dependances = {'evaluations': 'évaluations', 'timetables': 'créneaux'}
     queryset = TeacherProfile.objects.all().select_related('user').prefetch_related('subjects').order_by(
         'user__last_name', 'user__first_name', 'id'
     )
@@ -50,6 +57,9 @@ class TeacherViewSet(viewsets.ModelViewSet):
     permission_classes = [ReadOnlyOrStaff]
     filterset_fields = ['speciality']
     search_fields = ['matricule', 'user__first_name', 'user__last_name', 'user__email']
+
+    def perform_destroy(self, instance):
+        instance.user.delete()  # supprime la fiche et son compte
 
     def create(self, request, *args, **kwargs):
         serializer = TeacherCreateSerializer(data=request.data)
@@ -60,8 +70,9 @@ class TeacherViewSet(viewsets.ModelViewSet):
 
 
 @extend_schema(tags=['Élèves'])
-class StudentViewSet(viewsets.ModelViewSet):
+class StudentViewSet(SuppressionProtegee, viewsets.ModelViewSet):
     """Gestion des élèves et inscriptions (/api/eleves)."""
+    dependances = {'grades': 'notes', 'attendances': 'présences', 'report_cards': 'bulletins'}
     queryset = StudentProfile.objects.all().select_related('user', 'current_class', 'parent').order_by('user__last_name', 'user__first_name', 'id')
     serializer_class = StudentProfileSerializer
     permission_classes = [ReadOnlyOrStaff]
@@ -77,6 +88,9 @@ class StudentViewSet(viewsets.ModelViewSet):
             if user.role == 'PARENT':
                 return qs.filter(parent=user)
         return qs
+
+    def perform_destroy(self, instance):
+        instance.user.delete()  # supprime la fiche et son compte
 
     def create(self, request, *args, **kwargs):
         serializer = StudentCreateSerializer(data=request.data)

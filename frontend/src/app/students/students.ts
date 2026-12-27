@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Header } from '../layout/header';
+import { apiError } from '../shared/api-error';
 import { NewStudent, Page, Student, StudentService } from './student-service';
 
 const emptyStudent = (): NewStudent => ({
@@ -13,6 +14,16 @@ const emptyStudent = (): NewStudent => ({
   matricule: '',
   current_class_id: null,
 });
+
+interface StudentEdit {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  matricule: string;
+  current_class: number | null;
+}
 
 @Component({
   selector: 'app-students',
@@ -57,13 +68,36 @@ const emptyStudent = (): NewStudent => ({
         </form>
       }
 
+      @if (editing(); as e) {
+        <form class="card fields" #ef="ngForm" (ngSubmit)="saveEdit(ef)">
+          <label>Prénom <input name="first_name" [(ngModel)]="e.first_name" required /></label>
+          <label>Nom <input name="last_name" [(ngModel)]="e.last_name" required /></label>
+          <label>Matricule <input name="matricule" [(ngModel)]="e.matricule" required /></label>
+          <label>Classe
+            <select name="current_class" [(ngModel)]="e.current_class">
+              <option [ngValue]="null">Sans classe</option>
+              @for (c of classes(); track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Email <input name="email" type="email" [(ngModel)]="e.email" required email /></label>
+          <label>Téléphone <input name="phone" [(ngModel)]="e.phone" /></label>
+          <button [disabled]="ef.invalid">Enregistrer les modifications</button>
+          <button type="button" (click)="editing.set(null)">Annuler</button>
+        </form>
+      }
+      @if (actionError()) {
+        <p class="error" role="alert">{{ actionError() }}</p>
+      }
+
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       } @else if (page(); as p) {
         <p>{{ p.count }} élève(s)</p>
         <div class="card table">
           <table>
-            <thead><tr><th>Matricule</th><th>Nom</th><th>Prénom</th><th>Classe</th></tr></thead>
+            <thead><tr><th>Matricule</th><th>Nom</th><th>Prénom</th><th>Classe</th>@if (canAdd()) {<th></th>}</tr></thead>
             <tbody>
               @for (s of p.results; track s.id) {
                 <tr>
@@ -71,9 +105,15 @@ const emptyStudent = (): NewStudent => ({
                   <td>{{ s.user_details.last_name }}</td>
                   <td>{{ s.user_details.first_name }}</td>
                   <td>{{ s.classroom_name ?? '—' }}</td>
+                  @if (canAdd()) {
+                    <td class="actions">
+                      <button type="button" (click)="edit(s)">Modifier</button>
+                      <button type="button" class="danger" (click)="remove(s)">Supprimer</button>
+                    </td>
+                  }
                 </tr>
               } @empty {
-                <tr><td colspan="4">Aucun élève trouvé.</td></tr>
+                <tr><td colspan="5">Aucun élève trouvé.</td></tr>
               }
             </tbody>
           </table>
@@ -102,6 +142,8 @@ export class Students {
   saving = signal(false);
   error = signal('');
   formErrors = signal<string[]>([]);
+  editing = signal<StudentEdit | null>(null);
+  actionError = signal('');
 
   constructor() {
     this.load(1);
@@ -141,6 +183,36 @@ export class Students {
             : ["Échec de l'enregistrement."],
         );
       },
+    });
+  }
+
+  edit(s: Student) {
+    const { first_name, last_name, email, phone } = s.user_details;
+    this.actionError.set('');
+    this.editing.set({ id: s.id, matricule: s.matricule, current_class: s.current_class, first_name, last_name, email, phone });
+  }
+
+  saveEdit(form: NgForm) {
+    const current = this.editing();
+    if (form.invalid || !current) return;
+    const { id, ...changes } = current;
+    this.actionError.set('');
+    this.api.update(id, changes).subscribe({
+      next: () => {
+        this.editing.set(null);
+        this.load(this.current);
+      },
+      error: (e: HttpErrorResponse) => this.actionError.set(apiError(e)),
+    });
+  }
+
+  remove(s: Student) {
+    const name = `${s.user_details.first_name} ${s.user_details.last_name}`;
+    if (!confirm(`Supprimer définitivement ${name} et son compte ?`)) return;
+    this.actionError.set('');
+    this.api.remove(s.id).subscribe({
+      next: () => this.load(1),
+      error: (e: HttpErrorResponse) => this.actionError.set(apiError(e)),
     });
   }
 }

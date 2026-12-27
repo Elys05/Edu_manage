@@ -3,10 +3,12 @@ from drf_spectacular.utils import extend_schema
 from .models import SchoolYear, Project
 from .serializers import SchoolYearSerializer, ProjectSerializer
 from authentication.permissions import ReadOnlyOrStaff
+from .mixins import SuppressionProtegee
 
 
 @extend_schema(tags=['Années Scolaires'])
-class SchoolYearViewSet(viewsets.ModelViewSet):
+class SchoolYearViewSet(SuppressionProtegee, viewsets.ModelViewSet):
+    dependances = {'classes': 'classes'}
     queryset = SchoolYear.objects.all()
     serializer_class = SchoolYearSerializer
     permission_classes = [ReadOnlyOrStaff]

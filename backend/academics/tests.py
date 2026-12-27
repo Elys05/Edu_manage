@@ -116,3 +116,30 @@ class NotesTests(APITestCase):
 
         self.client.force_authenticate(self.eleve.user)
         self.assertEqual(self.client.get('/api/emplois-du-temps/').data['count'], 2)
+
+
+class ModificationSuppressionTests(APITestCase):
+    def setUp(self):
+        admin = User.objects.create_user('chef', 'chef@test.com', 'Secret#2026', role='ADMIN')
+        self.client.force_authenticate(admin)
+        year = SchoolYear.objects.create(name='2030-2031', start_date='2030-09-01', end_date='2031-07-01')
+        self.classe = Classroom.objects.create(name='Tle C', level='Lycée', school_year=year)
+        compte = User.objects.create_user('eleve1', 'eleve1@test.com', 'Secret#2026', role='ELEVE')
+        self.eleve = StudentProfile.objects.create(user=compte, matricule='E1', current_class=self.classe)
+
+    def test_modification_de_la_fiche_et_du_compte(self):
+        url = f'/api/eleves/{self.eleve.id}/'
+        res = self.client.patch(url, {'first_name': 'Awa', 'phone': None, 'current_class': None, 'user': 999}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.eleve.refresh_from_db()
+        self.assertEqual(self.eleve.user.first_name, 'Awa')
+        self.assertIsNone(self.eleve.current_class)
+        res = self.client.patch(url, {'email': 'chef@test.com'}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_suppression_protegee(self):
+        url = f'/api/classes/{self.classe.id}/'
+        self.assertEqual(self.client.delete(url).status_code, 409)
+        self.assertEqual(self.client.delete(f'/api/eleves/{self.eleve.id}/').status_code, 204)
+        self.assertFalse(User.objects.filter(username='eleve1').exists())
+        self.assertEqual(self.client.delete(url).status_code, 204)

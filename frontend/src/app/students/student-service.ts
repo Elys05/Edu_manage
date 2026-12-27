@@ -12,7 +12,8 @@ export interface Student {
   id: number;
   matricule: string;
   classroom_name?: string | null;
-  user_details: { first_name: string; last_name: string; email: string };
+  current_class: number | null;
+  user_details: { first_name: string; last_name: string; email: string; phone: string };
 }
 
 export interface NewStudent {
@@ -35,6 +36,14 @@ export class StudentService {
 
   create(student: NewStudent) {
     return this.http.post<Student>('/api/eleves/', student);
+  }
+
+  update(id: number, changes: object) {
+    return this.http.patch<Student>(`/api/eleves/${id}/`, changes);
+  }
+
+  remove(id: number) {
+    return this.http.delete(`/api/eleves/${id}/`);
   }
 
   classes() {

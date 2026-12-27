@@ -28,13 +28,39 @@ class ClassroomSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
-class TeacherProfileSerializer(serializers.ModelSerializer):
+class CompteModifiable(serializers.ModelSerializer):
+    """Permet de modifier l'identité du compte depuis la fiche élève ou enseignant."""
+    first_name = serializers.CharField(source='user.first_name', max_length=150, write_only=True)
+    last_name = serializers.CharField(source='user.last_name', max_length=150, write_only=True)
+    email = serializers.EmailField(source='user.email', write_only=True)
+    phone = serializers.CharField(source='user.phone', max_length=25, allow_blank=True, allow_null=True, write_only=True)
+
+    def validate_email(self, value):
+        autres = User.objects.filter(email__iexact=value)
+        if self.instance:
+            autres = autres.exclude(pk=self.instance.user_id)
+        if autres.exists():
+            raise serializers.ValidationError('Cet email est déjà utilisé.')
+        return value
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        compte = validated_data.pop('user', {})
+        for champ, valeur in compte.items():
+            setattr(instance.user, champ, valeur)
+        if compte:
+            instance.user.save(update_fields=list(compte))
+        return super().update(instance, validated_data)
+
+
+class TeacherProfileSerializer(CompteModifiable):
     user_details = UserSerializer(source='user', read_only=True)
     subjects_details = SubjectSerializer(source='subjects', many=True, read_only=True)
 
     class Meta:
         model = TeacherProfile
         fields = '__all__'
+        read_only_fields = ['user']
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -46,7 +72,7 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
         return data
 
 
-class StudentProfileSerializer(serializers.ModelSerializer):
+class StudentProfileSerializer(CompteModifiable):
     user_details = UserSerializer(source='user', read_only=True)
     classroom_name = serializers.ReadOnlyField(source='current_class.name')
     parent_name = serializers.ReadOnlyField(source='parent.get_full_name')
@@ -54,6 +80,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentProfile
         fields = '__all__'
+        read_only_fields = ['user']
 
 class StudentCreateSerializer(serializers.Serializer):
     """Permet de créer un élève avec son compte utilisateur en une seule requête."""

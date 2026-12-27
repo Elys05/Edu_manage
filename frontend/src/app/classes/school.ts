@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { EMPTY, expand, reduce } from 'rxjs';
 import { Header } from '../layout/header';
+import { apiError } from '../shared/api-error';
 import { Page } from '../students/student-service';
 
 interface Classroom {
@@ -11,7 +12,9 @@ interface Classroom {
   level: string;
   capacity: number;
   students_count: number;
+  school_year: number;
   school_year_name: string;
+  main_teacher: number | null;
   main_teacher_name: string | null;
 }
 
@@ -80,12 +83,15 @@ const emptySubject = () => ({ name: '', code: '', coefficient: 1 });
               }
             </select>
           </label>
-          <button [disabled]="cf.invalid">Ajouter la classe</button>
+          <button [disabled]="cf.invalid">{{ classId() ? 'Enregistrer les modifications' : 'Ajouter la classe' }}</button>
+          @if (classId()) {
+            <button type="button" (click)="resetClass()">Annuler</button>
+          }
         </form>
       }
       <div class="card table">
         <table>
-          <thead><tr><th>Classe</th><th>Niveau</th><th>Année</th><th>Effectif</th><th>Professeur principal</th></tr></thead>
+          <thead><tr><th>Classe</th><th>Niveau</th><th>Année</th><th>Effectif</th><th>Professeur principal</th>@if (canEdit()) {<th></th>}</tr></thead>
           <tbody>
             @for (c of classes(); track c.id) {
               <tr>
@@ -94,9 +100,15 @@ const emptySubject = () => ({ name: '', code: '', coefficient: 1 });
                 <td>{{ c.school_year_name }}</td>
                 <td>{{ c.students_count }} / {{ c.capacity }}</td>
                 <td>{{ c.main_teacher_name || '—' }}</td>
+                @if (canEdit()) {
+                  <td class="actions">
+                    <button type="button" (click)="editClass(c)">Modifier</button>
+                    <button type="button" class="danger" (click)="remove('/api/classes/', c)">Supprimer</button>
+                  </td>
+                }
               </tr>
             } @empty {
-              <tr><td colspan="5">Aucune classe.</td></tr>
+              <tr><td colspan="6">Aucune classe.</td></tr>
             }
           </tbody>
         </table>
@@ -108,17 +120,30 @@ const emptySubject = () => ({ name: '', code: '', coefficient: 1 });
           <label>Nom <input name="name" [(ngModel)]="subjectForm.name" required /></label>
           <label>Code <input name="code" [(ngModel)]="subjectForm.code" required /></label>
           <label>Coefficient <input name="coefficient" type="number" min="0.25" step="any" [(ngModel)]="subjectForm.coefficient" required /></label>
-          <button [disabled]="sf.invalid">Ajouter la matière</button>
+          <button [disabled]="sf.invalid">{{ subjectId() ? 'Enregistrer les modifications' : 'Ajouter la matière' }}</button>
+          @if (subjectId()) {
+            <button type="button" (click)="resetSubject()">Annuler</button>
+          }
         </form>
       }
       <div class="card table">
         <table>
-          <thead><tr><th>Matière</th><th>Code</th><th>Coefficient</th></tr></thead>
+          <thead><tr><th>Matière</th><th>Code</th><th>Coefficient</th>@if (canEdit()) {<th></th>}</tr></thead>
           <tbody>
             @for (s of subjects(); track s.id) {
-              <tr><td>{{ s.name }}</td><td>{{ s.code }}</td><td>{{ +s.coefficient }}</td></tr>
+              <tr>
+                <td>{{ s.name }}</td>
+                <td>{{ s.code }}</td>
+                <td>{{ +s.coefficient }}</td>
+                @if (canEdit()) {
+                  <td class="actions">
+                    <button type="button" (click)="editSubject(s)">Modifier</button>
+                    <button type="button" class="danger" (click)="remove('/api/matieres/', s)">Supprimer</button>
+                  </td>
+                }
+              </tr>
             } @empty {
-              <tr><td colspan="3">Aucune matière.</td></tr>
+              <tr><td colspan="4">Aucune matière.</td></tr>
             }
           </tbody>
         </table>
@@ -137,6 +162,8 @@ export class School {
   years = signal<SchoolYear[]>([]);
   canEdit = signal(false);
   error = signal('');
+  classId = signal<number | null>(null);
+  subjectId = signal<number | null>(null);
 
   constructor() {
     this.loadClasses();
@@ -154,17 +181,54 @@ export class School {
 
   addClass(form: NgForm) {
     if (form.invalid) return;
-    this.add('/api/classes/', this.classForm, () => {
-      this.classForm = { ...emptyClass(), school_year: this.classForm.school_year };
+    this.save('/api/classes/', this.classId(), this.classForm, () => {
+      this.resetClass();
       this.loadClasses();
     });
   }
 
   addSubject(form: NgForm) {
     if (form.invalid) return;
-    this.add('/api/matieres/', this.subjectForm, () => {
-      this.subjectForm = emptySubject();
+    this.save('/api/matieres/', this.subjectId(), this.subjectForm, () => {
+      this.resetSubject();
       this.loadSubjects();
+    });
+  }
+
+  editClass(c: Classroom) {
+    const { name, level, capacity, school_year, main_teacher } = c;
+    this.classForm = { name, level, capacity, school_year, main_teacher };
+    this.classId.set(c.id);
+    scrollTo(0, 0);
+  }
+
+  editSubject(s: Subject) {
+    this.subjectForm = { name: s.name, code: s.code, coefficient: Number(s.coefficient) };
+    this.subjectId.set(s.id);
+  }
+
+  resetClass() {
+    const year = this.years().find((y) => y.is_current)?.id ?? null;
+    this.classForm = { ...emptyClass(), school_year: year };
+    this.classId.set(null);
+  }
+
+  resetSubject() {
+    this.subjectForm = emptySubject();
+    this.subjectId.set(null);
+  }
+
+  remove(url: string, item: { id: number; name: string }) {
+    if (!confirm(`Supprimer « ${item.name} » ?`)) return;
+    this.error.set('');
+    this.http.delete(`${url}${item.id}/`).subscribe({
+      next: () => {
+        this.resetClass();
+        this.resetSubject();
+        this.loadClasses();
+        this.loadSubjects();
+      },
+      error: (e: HttpErrorResponse) => this.fail(e),
     });
   }
 
@@ -186,12 +250,14 @@ export class School {
     );
   }
 
-  private add(url: string, body: object, done: () => void) {
+  private save(url: string, id: number | null, body: object, done: () => void) {
     this.error.set('');
-    this.http.post(url, body).subscribe({
-      next: done,
-      error: (e: HttpErrorResponse) =>
-        this.error.set(e.status === 400 ? Object.values(e.error).flat().join(' ') : "Échec de l'enregistrement."),
-    });
+    const request = id ? this.http.patch(`${url}${id}/`, body) : this.http.post(url, body);
+    request.subscribe({ next: done, error: (e: HttpErrorResponse) => this.fail(e) });
+  }
+
+  private fail(e: HttpErrorResponse) {
+    this.error.set(apiError(e));
+    scrollTo(0, 0);
   }
 }

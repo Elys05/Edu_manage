@@ -37,3 +37,6 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px so
 .notice { margin-bottom: 12px; }
 .notice.unread { border-left: 4px solid #2451d6; }
 .notice p { white-space: pre-line; }
+.actions { white-space: nowrap; }
+.actions button { padding: 6px 10px; margin-right: 6px; font-size: .85rem; }
+.actions button.danger { background: #fff; color: #b3261e; border-color: #b3261e; }

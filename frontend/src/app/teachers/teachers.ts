@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 import { Header } from '../layout/header';
+import { apiError } from '../shared/api-error';
 import { Page } from '../students/student-service';
 
 interface Subject {
@@ -16,7 +17,7 @@ interface Teacher {
   speciality: string;
   subjects: number[];
   subjects_details: Subject[];
-  user_details: { first_name: string; last_name: string; email: string };
+  user_details: { first_name: string; last_name: string; email: string; phone: string };
 }
 
 const emptyTeacher = () => ({
@@ -29,6 +30,17 @@ const emptyTeacher = () => ({
   speciality: '',
   subject_ids: [] as number[],
 });
+
+interface TeacherEdit {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  matricule: string;
+  speciality: string;
+  subjects: number[];
+}
 
 @Component({
   selector: 'app-teachers',
@@ -69,6 +81,26 @@ const emptyTeacher = () => ({
         </form>
       }
 
+      @if (editing(); as e) {
+        <form class="card fields" #ef="ngForm" (ngSubmit)="save(ef)">
+          <label>Prénom <input name="first_name" [(ngModel)]="e.first_name" required /></label>
+          <label>Nom <input name="last_name" [(ngModel)]="e.last_name" required /></label>
+          <label>Matricule <input name="matricule" [(ngModel)]="e.matricule" required /></label>
+          <label>Spécialité <input name="speciality" [(ngModel)]="e.speciality" /></label>
+          <label>Email <input name="email" type="email" [(ngModel)]="e.email" required email /></label>
+          <label>Téléphone <input name="phone" [(ngModel)]="e.phone" /></label>
+          <label>Matières
+            <select name="subjects" multiple [(ngModel)]="e.subjects">
+              @for (s of subjects(); track s.id) {
+                <option [ngValue]="s.id">{{ s.name }}</option>
+              }
+            </select>
+          </label>
+          <button [disabled]="ef.invalid">Enregistrer les modifications</button>
+          <button type="button" (click)="editing.set(null)">Annuler</button>
+        </form>
+      }
+
       <div class="card table">
         <table>
           <thead><tr><th>Matricule</th><th>Nom</th><th>Email</th><th>Matières</th><th></th></tr></thead>
@@ -79,27 +111,15 @@ const emptyTeacher = () => ({
                 <td>{{ t.user_details.last_name }} {{ t.user_details.first_name }}</td>
                 <td>{{ t.user_details.email }}</td>
                 <td>
-                  @if (editing() === t.id) {
-                    <select multiple [(ngModel)]="selection" aria-label="Matières de l'enseignant">
-                      @for (s of subjects(); track s.id) {
-                        <option [ngValue]="s.id">{{ s.name }}</option>
-                      }
-                    </select>
-                  } @else {
-                    @for (s of t.subjects_details; track s.id; let last = $last) {
-                      {{ s.name }}{{ last ? '' : ', ' }}
-                    } @empty {
-                      —
-                    }
+                  @for (s of t.subjects_details; track s.id; let last = $last) {
+                    {{ s.name }}{{ last ? '' : ', ' }}
+                  } @empty {
+                    —
                   }
                 </td>
-                <td>
-                  @if (editing() === t.id) {
-                    <button type="button" (click)="save(t)">Valider</button>
-                    <button type="button" (click)="editing.set(null)">Annuler</button>
-                  } @else {
-                    <button type="button" (click)="edit(t)">Matières</button>
-                  }
+                <td class="actions">
+                  <button type="button" (click)="edit(t)">Modifier</button>
+                  <button type="button" class="danger" (click)="remove(t)">Supprimer</button>
                 </td>
               </tr>
             } @empty {
@@ -116,10 +136,9 @@ export class Teachers {
   private http = inject(HttpClient);
 
   form = emptyTeacher();
-  selection: number[] = [];
   teachers = signal<Teacher[]>([]);
   subjects = signal<Subject[]>([]);
-  editing = signal<number | null>(null);
+  editing = signal<TeacherEdit | null>(null);
   showForm = signal(false);
   error = signal('');
 
@@ -143,15 +162,24 @@ export class Teachers {
     });
   }
 
-  edit(teacher: Teacher) {
-    this.selection = [...teacher.subjects];
-    this.editing.set(teacher.id);
+  edit(t: Teacher) {
+    const { first_name, last_name, email, phone } = t.user_details;
+    const { id, matricule, speciality } = t;
+    this.error.set('');
+    this.editing.set({ id, matricule, speciality, subjects: [...t.subjects], first_name, last_name, email, phone });
   }
 
-  save(teacher: Teacher) {
-    this.send(this.http.patch(`/api/enseignants/${teacher.id}/`, { subjects: this.selection }), () =>
-      this.editing.set(null),
-    );
+  save(form: NgForm) {
+    const current = this.editing();
+    if (form.invalid || !current) return;
+    const { id, ...changes } = current;
+    this.send(this.http.patch(`/api/enseignants/${id}/`, changes), () => this.editing.set(null));
+  }
+
+  remove(t: Teacher) {
+    const name = `${t.user_details.first_name} ${t.user_details.last_name}`;
+    if (!confirm(`Supprimer définitivement ${name} et son compte ?`)) return;
+    this.send(this.http.delete(`/api/enseignants/${t.id}/`), () => this.editing.set(null));
   }
 
   private send(request: Observable<unknown>, done: () => void) {
@@ -161,8 +189,7 @@ export class Teachers {
         done();
         this.load();
       },
-      error: (e: HttpErrorResponse) =>
-        this.error.set(e.status === 400 ? Object.values(e.error).flat().join(' ') : "Échec de l'enregistrement."),
+      error: (e: HttpErrorResponse) => this.error.set(apiError(e)),
     });
   }
 
