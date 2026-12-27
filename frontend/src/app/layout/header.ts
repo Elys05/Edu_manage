@@ -18,6 +18,10 @@ import { UnreadCounter } from '../notifications/unread-counter';
         <a routerLink="/emploi-du-temps" routerLinkActive="active">Emploi du temps</a>
         @if (isStaff()) {
           <a routerLink="/enseignants" routerLinkActive="active">Enseignants</a>
+          <a routerLink="/rapports" routerLinkActive="active">Rapports</a>
+        }
+        @if (isAdmin()) {
+          <a routerLink="/comptes" routerLinkActive="active">Comptes</a>
         }
         @if (canGrade()) {
           <a routerLink="/notes" routerLinkActive="active">Notes</a>
@@ -37,12 +41,14 @@ export class Header {
   unread = inject(UnreadCounter);
   canGrade = signal(false);
   isStaff = signal(false);
+  isAdmin = signal(false);
 
   constructor() {
     this.unread.refresh();
     inject(HttpClient)
       .get<{ role: string }>('/api/auth/profile')
       .subscribe((user) => {
+        this.isAdmin.set(user.role === 'ADMIN');
         this.isStaff.set(user.role === 'ADMIN' || user.role === 'GESTIONNAIRE');
         this.canGrade.set(this.isStaff() || user.role === 'ENSEIGNANT');
       });

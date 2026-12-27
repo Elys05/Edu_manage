@@ -8,6 +8,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from core.dashboard import DashboardStatsView
+from core.reports import RapportClassesView
 
 urlpatterns = [
     # Administration Django
@@ -22,6 +23,8 @@ urlpatterns = [
 
     # Dashboard & Statistiques
     path('api/dashboard/stats', DashboardStatsView.as_view(), name='dashboard-stats'),
+
+    path('api/rapports/classes', RapportClassesView.as_view(), name='rapport-classes'),
 
     # Documentation API OpenAPI / Swagger & Redoc
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

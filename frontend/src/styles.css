@@ -40,3 +40,6 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px so
 .actions { white-space: nowrap; }
 .actions button { padding: 6px 10px; margin-right: 6px; font-size: .85rem; }
 .actions button.danger { background: #fff; color: #b3261e; border-color: #b3261e; }
+
+/* Menu sur sa propre ligne : titre et déconnexion restent en haut */
+header nav { order: 3; width: 100%; gap: 4px 16px; }

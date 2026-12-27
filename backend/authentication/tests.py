@@ -36,3 +36,27 @@ class RolesTests(APITestCase):
         self.assertEqual(self.client.post('/api/auth/password', data, format='json').status_code, 204)
         user.refresh_from_db()
         self.assertTrue(user.check_password('Lagune#2027'))
+
+
+class ComptesTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('chef', 'chef@test.com', 'Secret#2026', role='ADMIN')
+        self.client.force_authenticate(self.admin)
+
+    def test_creation_et_protections(self):
+        data = {'username': 'n', 'email': 'n@test.com', 'role': 'PARENT', 'password': 'Lagune#2027'}
+        res = self.client.post('/api/users/', data, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(User.objects.get(username='n').check_password('Lagune#2027'))
+        moi = f'/api/users/{self.admin.id}/'
+        self.assertEqual(self.client.patch(moi, {'is_active': False}, format='json').status_code, 400)
+        self.assertEqual(self.client.delete(moi).status_code, 405)
+
+    def test_rattachement_fiche_eleve(self):
+        compte = User.objects.create_user('inscrit', 'i@test.com', 'Secret#2026')
+        url = f'/api/users/{compte.id}/fiche/'
+        res = self.client.post(url, {'matricule': 'M9'}, format='json')
+        self.assertEqual(res.data['fiche'], 'ok')
+        self.assertEqual(self.client.post(url, {'matricule': 'M10'}, format='json').status_code, 400)
+        res = self.client.patch(f'/api/users/{compte.id}/', {'role': 'PARENT'}, format='json')
+        self.assertEqual(res.status_code, 400)

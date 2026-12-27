@@ -266,3 +266,43 @@ class ReportCardSerializer(serializers.ModelSerializer):
         model = ReportCard
         fields = '__all__'
 
+
+class FicheSerializer(serializers.Serializer):
+    """Rattache un compte existant à une fiche élève, enseignant, ou à des enfants."""
+    matricule = serializers.CharField(max_length=50, required=False)
+    current_class = serializers.PrimaryKeyRelatedField(
+        queryset=Classroom.objects.all(), required=False, allow_null=True
+    )
+    children = serializers.PrimaryKeyRelatedField(queryset=StudentProfile.objects.all(), many=True, required=False)
+
+    def validate(self, attrs):
+        compte = self.context['compte']
+        if compte.role == 'PARENT':
+            if 'children' not in attrs:
+                raise serializers.ValidationError({'children': 'Choisissez les enfants.'})
+            return attrs
+        modeles = {'ELEVE': (StudentProfile, 'student_profile'), 'ENSEIGNANT': (TeacherProfile, 'teacher_profile')}
+        if compte.role not in modeles:
+            raise serializers.ValidationError({'detail': "Ce rôle n'a pas de fiche."})
+        modele, relation = modeles[compte.role]
+        if hasattr(compte, relation):
+            raise serializers.ValidationError({'detail': 'Ce compte a déjà une fiche.'})
+        if not attrs.get('matricule'):
+            raise serializers.ValidationError({'matricule': 'Le matricule est obligatoire.'})
+        if modele.objects.filter(matricule=attrs['matricule']).exists():
+            raise serializers.ValidationError({'matricule': 'Ce matricule est déjà utilisé.'})
+        return attrs
+
+    @transaction.atomic
+    def save(self):
+        compte, data = self.context['compte'], self.validated_data
+        if compte.role == 'PARENT':
+            compte.children.exclude(pk__in=[e.pk for e in data['children']]).update(parent=None)
+            StudentProfile.objects.filter(pk__in=[e.pk for e in data['children']]).update(parent=compte)
+        elif compte.role == 'ELEVE':
+            StudentProfile.objects.create(
+                user=compte, matricule=data['matricule'], current_class=data.get('current_class')
+            )
+        else:
+            TeacherProfile.objects.create(user=compte, matricule=data['matricule'])
+

@@ -41,6 +41,69 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'date_joined']
 
 
+class AdminUserSerializer(UserSerializer):
+    """Compte vu et géré par l'administrateur."""
+    password = serializers.CharField(write_only=True, required=False)
+    fiche = serializers.SerializerMethodField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ['password', 'fiche']
+
+    def get_fiche(self, user):
+        """'ok', 'manquante' ou None quand le rôle n'a pas de fiche."""
+        if user.role == 'ELEVE':
+            return 'ok' if hasattr(user, 'student_profile') else 'manquante'
+        if user.role == 'ENSEIGNANT':
+            return 'ok' if hasattr(user, 'teacher_profile') else 'manquante'
+        if user.role == 'PARENT':
+            return 'ok' if user.children.exists() else 'manquante'
+        return None
+
+    def validate(self, attrs):
+        compte = self.instance
+        moi = self.context['request'].user
+        role = attrs.get('role')
+
+        if compte is None:
+            if not attrs.get('password'):
+                raise serializers.ValidationError({'password': 'Le mot de passe est obligatoire.'})
+            try:
+                validate_password(attrs['password'])
+            except DjangoValidationError as erreur:
+                raise serializers.ValidationError({'password': erreur.messages})
+            return attrs
+
+        attrs.pop('password', None)  # passe par reset_password
+        if compte.is_superuser and not moi.is_superuser:
+            raise serializers.ValidationError({'detail': 'Ce compte est protégé.'})
+        change_role = role and role != compte.role
+        if compte == moi and (change_role or attrs.get('is_active') is False):
+            raise serializers.ValidationError(
+                {'detail': 'Vous ne pouvez pas changer votre rôle ni désactiver votre propre compte.'}
+            )
+        if change_role and (
+            hasattr(compte, 'student_profile') or hasattr(compte, 'teacher_profile') or compte.children.exists()
+        ):
+            raise serializers.ValidationError(
+                {'role': "Ce compte a déjà une fiche ou des enfants rattachés : son rôle ne peut plus changer."}
+            )
+        return attrs
+
+    def create(self, validated_data):
+        return User.objects.create_user(password=validated_data.pop('password'), **validated_data)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    new_password = serializers.CharField(write_only=True)
+
+    def validate_new_password(self, value):
+        try:
+            validate_password(value, self.context['user'])
+        except DjangoValidationError as erreur:
+            raise serializers.ValidationError(erreur.messages)
+        return value
+
+
 class ProfileSerializer(UserSerializer):
     class Meta(UserSerializer.Meta):
         read_only_fields = ['id', 'username', 'role', 'is_active', 'date_joined']
