@@ -94,6 +94,17 @@ class TimetableViewSet(viewsets.ModelViewSet):
     permission_classes = [ReadOnlyOrStaff]
     filterset_fields = ['classroom', 'day_of_week', 'teacher']
 
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset().order_by('start_time', 'id')
+        if user.role == 'ELEVE':
+            return qs.filter(classroom__students__user=user)
+        if user.role == 'PARENT':
+            return qs.filter(classroom__students__parent=user).distinct()
+        if user.role == 'ENSEIGNANT':
+            return qs.filter(teacher__user=user)
+        return qs
+
 
 @extend_schema(tags=['Évaluations'])
 class EvaluationViewSet(viewsets.ModelViewSet):

@@ -143,6 +143,30 @@ class TimetableSerializer(serializers.ModelSerializer):
         model = Timetable
         fields = '__all__'
 
+    def validate(self, attrs):
+        def valeur(champ):
+            return attrs.get(champ, getattr(self.instance, champ, None))
+
+        debut, fin = valeur('start_time'), valeur('end_time')
+        if fin <= debut:
+            raise serializers.ValidationError({'end_time': "L'heure de fin doit suivre l'heure de début."})
+
+        # Deux créneaux se chevauchent si chacun commence avant la fin de l'autre
+        chevauchements = Timetable.objects.filter(
+            day_of_week=valeur('day_of_week'), start_time__lt=fin, end_time__gt=debut
+        )
+        if self.instance:
+            chevauchements = chevauchements.exclude(pk=self.instance.pk)
+
+        if chevauchements.filter(classroom=valeur('classroom')).exists():
+            raise serializers.ValidationError({'classroom': 'Cette classe a déjà cours à cette heure.'})
+        if chevauchements.filter(teacher=valeur('teacher')).exists():
+            raise serializers.ValidationError({'teacher': 'Cet enseignant a déjà cours à cette heure.'})
+        salle = valeur('room_number')
+        if salle and chevauchements.filter(room_number__iexact=salle).exists():
+            raise serializers.ValidationError({'room_number': 'Cette salle est déjà occupée à cette heure.'})
+        return attrs
+
 
 class EvaluationSerializer(serializers.ModelSerializer):
     classroom_name = serializers.ReadOnlyField(source='classroom.name')

@@ -14,6 +14,7 @@ import { Auth } from '../auth/auth';
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
         <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
         <a routerLink="/absences" routerLinkActive="active">Absences</a>
+        <a routerLink="/emploi-du-temps" routerLinkActive="active">Emploi du temps</a>
         @if (isStaff()) {
           <a routerLink="/enseignants" routerLinkActive="active">Enseignants</a>
         }

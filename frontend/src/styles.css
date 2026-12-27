@@ -27,3 +27,7 @@ th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e1e5ee;
 input.score { width: 90px; }
 td input:not(.score) { width: 100%; min-width: 140px; }
 @media print { header, .no-print { display: none; } body { background: #fff; } .card { border: 0; } }
+.week { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: start; }
+.week h2 { font-size: 1rem; margin: 0 0 8px; }
+.slot { border-left: 3px solid #2451d6; padding: 6px 8px; margin-bottom: 8px; background: #f3f5f9; display: flex; flex-direction: column; gap: 2px; }
+.slot button { align-self: flex-start; padding: 2px 8px; font-size: .8rem; background: #fff; color: #b3261e; border-color: #b3261e; }

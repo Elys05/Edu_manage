@@ -96,3 +96,23 @@ class NotesTests(APITestCase):
         fiche = self.client.get('/api/enseignants/').data['results'][0]
         self.assertNotIn('email', fiche['user_details'])
         self.assertNotIn('phone', fiche['user_details'])
+
+    def test_emploi_du_temps_sans_conflit(self):
+        gest = User.objects.create_user('gest3', 'g3@test.com', 'Secret#2026', role='GESTIONNAIRE')
+        self.client.force_authenticate(gest)
+        creneau = {
+            'classroom': self.classe.id, 'subject': self.devoir.subject_id, 'teacher': self.devoir.teacher_id,
+            'day_of_week': 'LUNDI', 'start_time': '08:00', 'end_time': '10:00', 'room_number': 'S1',
+        }
+
+        def statut(**changes):
+            data = {**creneau, **changes}
+            return self.client.post('/api/emplois-du-temps/', data, format='json').status_code
+
+        self.assertEqual(statut(), 201)
+        self.assertEqual(statut(start_time='09:00', end_time='11:00'), 400)
+        self.assertEqual(statut(start_time='10:00', end_time='09:00'), 400)
+        self.assertEqual(statut(start_time='10:00', end_time='12:00'), 201)
+
+        self.client.force_authenticate(self.eleve.user)
+        self.assertEqual(self.client.get('/api/emplois-du-temps/').data['count'], 2)
