@@ -9,7 +9,8 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     UserSerializer,
     ProfileSerializer,
-    RegisterSerializer
+    RegisterSerializer,
+    PasswordChangeSerializer
 )
 from .permissions import IsAdminUserOnly
 
@@ -45,6 +46,19 @@ class CurrentUserProfileView(APIView):
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@extend_schema(tags=['Authentification'])
+class PasswordChangeView(APIView):
+    """Changement du mot de passe de l'utilisateur connecté."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = PasswordChangeSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data['new_password'])
+        request.user.save(update_fields=['password'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(tags=['Administration - Utilisateurs'])

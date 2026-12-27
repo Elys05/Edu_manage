@@ -73,3 +73,19 @@ class RegisterSerializer(serializers.ModelSerializer):
         user = User.objects.create_user(password=password, **validated_data)
         return user
 
+
+class PasswordChangeSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+
+    def validate_old_password(self, value):
+        if not self.context['request'].user.check_password(value):
+            raise serializers.ValidationError("L'ancien mot de passe est incorrect.")
+        return value
+
+    def validate_new_password(self, value):
+        try:
+            validate_password(value, self.context['request'].user)
+        except DjangoValidationError as erreur:
+            raise serializers.ValidationError(erreur.messages)
+        return value

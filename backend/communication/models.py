@@ -35,7 +35,8 @@ class Notification(models.Model):
         default='ALL',
         help_text="Diffuser à tous les membres d'un rôle donné"
     )
-    is_read = models.BooleanField('Lu', default=False)
+    # La lecture est propre à chaque utilisateur
+    read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='read_notifications')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

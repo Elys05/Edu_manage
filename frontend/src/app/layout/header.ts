@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Auth } from '../auth/auth';
+import { UnreadCounter } from '../notifications/unread-counter';
 
 @Component({
   selector: 'app-header',
@@ -22,6 +23,10 @@ import { Auth } from '../auth/auth';
           <a routerLink="/notes" routerLinkActive="active">Notes</a>
           <a routerLink="/classes" routerLinkActive="active">Classes</a>
         }
+        <a routerLink="/notifications" routerLinkActive="active">
+          Notifications @if (unread.count()) { <span class="badge">{{ unread.count() }}</span> }
+        </a>
+        <a routerLink="/profil" routerLinkActive="active">Profil</a>
       </nav>
       <button (click)="auth.logout()">Déconnexion</button>
     </header>
@@ -29,10 +34,12 @@ import { Auth } from '../auth/auth';
 })
 export class Header {
   auth = inject(Auth);
+  unread = inject(UnreadCounter);
   canGrade = signal(false);
   isStaff = signal(false);
 
   constructor() {
+    this.unread.refresh();
     inject(HttpClient)
       .get<{ role: string }>('/api/auth/profile')
       .subscribe((user) => {

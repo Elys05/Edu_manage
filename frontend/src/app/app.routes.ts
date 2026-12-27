@@ -5,6 +5,8 @@ import { School } from './classes/school';
 import { Dashboard } from './dashboard/dashboard';
 import { Grades } from './grades/grades';
 import { Login } from './login/login';
+import { Notifications } from './notifications/notifications';
+import { Profile } from './profile/profile';
 import { Register } from './register/register';
 import { Teachers } from './teachers/teachers';
 import { Timetable } from './timetable/timetable';
@@ -22,5 +24,7 @@ export const routes: Routes = [
   { path: 'enseignants', component: Teachers, canActivate: [authGuard] },
   { path: 'absences', component: Attendance, canActivate: [authGuard] },
   { path: 'emploi-du-temps', component: Timetable, canActivate: [authGuard] },
+  { path: 'notifications', component: Notifications, canActivate: [authGuard] },
+  { path: 'profil', component: Profile, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];

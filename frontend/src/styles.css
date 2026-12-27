@@ -31,3 +31,9 @@ td input:not(.score) { width: 100%; min-width: 140px; }
 .week h2 { font-size: 1rem; margin: 0 0 8px; }
 .slot { border-left: 3px solid #2451d6; padding: 6px 8px; margin-bottom: 8px; background: #f3f5f9; display: flex; flex-direction: column; gap: 2px; }
 .slot button { align-self: flex-start; padding: 2px 8px; font-size: .8rem; background: #fff; color: #b3261e; border-color: #b3261e; }
+nav { flex-wrap: wrap; }
+.badge { background: #b3261e; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: .75rem; }
+textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #c6ccda; }
+.notice { margin-bottom: 12px; }
+.notice.unread { border-left: 4px solid #2451d6; }
+.notice p { white-space: pre-line; }

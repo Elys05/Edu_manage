@@ -26,3 +26,13 @@ class RolesTests(APITestCase):
     def test_mot_de_passe_trop_faible_refuse(self):
         data = {'username': 'y', 'email': 'y@test.com', 'password': '123456', 'password_confirm': '123456'}
         self.assertEqual(self.client.post('/api/auth/register', data, format='json').status_code, 400)
+
+    def test_changement_de_mot_de_passe(self):
+        user = User.objects.create_user('z', 'z@test.com', 'Secret#2026')
+        self.client.force_authenticate(user)
+        data = {'old_password': 'faux', 'new_password': 'Lagune#2027'}
+        self.assertEqual(self.client.post('/api/auth/password', data, format='json').status_code, 400)
+        data['old_password'] = 'Secret#2026'
+        self.assertEqual(self.client.post('/api/auth/password', data, format='json').status_code, 204)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('Lagune#2027'))
