@@ -2,14 +2,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthLayout } from '../shared/auth-layout';
 
 @Component({
   selector: 'app-register',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AuthLayout],
   template: `
-    <main class="card narrow">
-      <h1>Inscription</h1>
-      <form #f="ngForm" (ngSubmit)="submit(f)">
+    <app-auth-layout title="Créer un compte" subtitle="L'administration rattachera ensuite votre compte à votre fiche.">
+      <form class="pair" #f="ngForm" (ngSubmit)="submit(f)">
         <label>Prénom <input name="first_name" [(ngModel)]="account.first_name" required /></label>
         <label>Nom <input name="last_name" [(ngModel)]="account.last_name" required /></label>
         <label>Nom d'utilisateur <input name="username" [(ngModel)]="account.username" required autocomplete="username" /></label>
@@ -26,7 +26,7 @@ import { Router, RouterLink } from '@angular/router';
         <button [disabled]="f.invalid || loading()">{{ loading() ? 'Création…' : 'Créer mon compte' }}</button>
       </form>
       <p><a routerLink="/login">J'ai déjà un compte</a></p>
-    </main>
+    </app-auth-layout>
   `,
 })
 export class Register {

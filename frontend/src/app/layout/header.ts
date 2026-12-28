@@ -9,8 +9,11 @@ import { UnreadCounter } from '../notifications/unread-counter';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <header>
-      <strong>EduManage</strong>
-      <nav>
+      <a class="brand" routerLink="/">EduManage</a>
+      <button type="button" class="burger" (click)="open.set(!open())" [attr.aria-expanded]="open()" aria-controls="menu">
+        {{ open() ? 'Fermer' : 'Menu' }}
+      </button>
+      <nav id="menu" [class.open]="open()" (click)="open.set(false)">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
         <a routerLink="/eleves" routerLinkActive="active">Élèves</a>
         <a routerLink="/bulletins" routerLinkActive="active">Bulletins</a>
@@ -32,7 +35,7 @@ import { UnreadCounter } from '../notifications/unread-counter';
         </a>
         <a routerLink="/profil" routerLinkActive="active">Profil</a>
       </nav>
-      <button (click)="auth.logout()">Déconnexion</button>
+      <button type="button" class="logout" (click)="auth.logout()">Déconnexion</button>
     </header>
   `,
 })
@@ -42,6 +45,7 @@ export class Header {
   canGrade = signal(false);
   isStaff = signal(false);
   isAdmin = signal(false);
+  open = signal(false);
 
   constructor() {
     this.unread.refresh();

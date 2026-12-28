@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { Attendance } from './attendance/attendance';
-import { authGuard } from './auth/auth-guard';
+import { authGuard, homeGuard } from './auth/auth-guard';
+import { Home } from './home/home';
 import { School } from './classes/school';
 import { Dashboard } from './dashboard/dashboard';
 import { Grades } from './grades/grades';
@@ -16,9 +17,10 @@ import { ReportCards } from './report-cards/report-cards';
 import { Students } from './students/students';
 
 export const routes: Routes = [
+  { path: 'accueil', component: Home },
   { path: 'login', component: Login },
   { path: 'inscription', component: Register },
-  { path: '', component: Dashboard, canActivate: [authGuard] },
+  { path: '', component: Dashboard, canActivate: [homeGuard] },
   { path: 'eleves', component: Students, canActivate: [authGuard] },
   { path: 'notes', component: Grades, canActivate: [authGuard] },
   { path: 'bulletins', component: ReportCards, canActivate: [authGuard] },
